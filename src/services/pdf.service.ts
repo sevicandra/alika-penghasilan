@@ -20,9 +20,28 @@ import {
 import DataSatker from "@/models/DataSatker.model";
 import ViewPajakGaji from "@/models/ViewPajakGaji.model";
 import ViewPajakKurang from "@/models/ViewPajakKurang.model";
-import { Keluarga } from "@/types/serviceKemenkeu";
+import { Keluarga, Pejabat } from "@/types/serviceKemenkeu";
 
 export class PdfService {
+  static gabungJabatanUnit(jabatan: string, unit: string): string {
+    const j = jabatan.trim();
+    const u = unit.trim();
+
+    const partsJ = j.split(/\s+/);
+    const partsU = u.split(/\s+/);
+
+    for (let len = 1; len <= partsJ.length; len++) {
+      const tailJ = partsJ.slice(-len).join(" ");
+      const headU = partsU.slice(0, len).join(" ");
+
+      if (tailJ === headU) {
+        return [...partsJ.slice(0, -len), ...partsU].join(" ");
+      }
+    }
+
+    return `${j} ${u}`;
+  }
+
   static async Header({
     eselon2,
     eselon3,
@@ -114,21 +133,31 @@ export class PdfService {
     tanggal,
     jabatan,
     nama,
+    statusJabatan,
   }: {
     kota: string;
     tanggal: string;
     jabatan: string;
     nama: string;
+    statusJabatan: string;
   }) {
     const tte = [
       {
         table: {
-          widths: ["*", 200],
+          widths: ["*", "auto", 200],
           heights: ["auto", "auto", 70, "auto", "auto"],
           body: [
-            [{}, `${kota}, ${tanggal}`],
-            [{}, `${jabatan}`],
+            [{}, {}, `${kota}, ${tanggal}`],
             [
+              {},
+              {
+                text: statusJabatan,
+                alignment: "right",
+              },
+              `${jabatan}`,
+            ],
+            [
+              {},
               {},
               {
                 text: "$",
@@ -137,6 +166,7 @@ export class PdfService {
               },
             ],
             [
+              {},
               {
                 text: "",
                 height: 0,
@@ -149,7 +179,7 @@ export class PdfService {
                 color: "#B3B3B3",
               },
             ],
-            [{}, `${nama}`],
+            [{}, {}, `${nama}`],
           ],
         },
         margin: [0, 10, 20, 0],
@@ -1372,7 +1402,7 @@ export class PdfService {
   static async DaftarGaji({
     satker,
     gaji,
-    profil,
+    penandatangan,
     bulan,
     viewGaji,
     tahun,
@@ -1383,7 +1413,7 @@ export class PdfService {
   }: {
     satker: DataSatker;
     gaji: DataGaji | null;
-    profil: DataProfil;
+    penandatangan: Pejabat;
     bulan: RefBulan;
     viewGaji: ViewGaji | null;
     tahun: string;
@@ -2060,8 +2090,18 @@ export class PdfService {
             month: "long",
             day: "2-digit",
           })}`,
-          jabatan: `${profil?.jab_ttd_skp || " "}`,
-          nama: `${profil?.nama_ttd_skp || " "}`,
+          jabatan: `${this.gabungJabatanUnit(
+            penandatangan.namaJabatan,
+            penandatangan.organisasi.split(",")[0]
+          )}`,
+          nama: `${penandatangan.nama}`,
+          statusJabatan: `${
+            penandatangan.statusJabatan === "Pelaksana Harian"
+              ? "Plh."
+              : penandatangan.statusJabatan === "Pelaksana Tugas"
+                ? "Plt."
+                : ""
+          }`,
         });
 
         const pdf = await generatePdf({
@@ -2090,7 +2130,7 @@ export class PdfService {
     jabatan,
     namaSatker,
     golongan,
-    profil,
+    penandatangan,
     satker,
   }: {
     keluargas: Keluarga[];
@@ -2102,7 +2142,7 @@ export class PdfService {
     jabatan: string;
     namaSatker: string;
     golongan: string;
-    profil: DataProfil;
+    penandatangan: Pejabat;
     satker: DataSatker;
   }): Promise<String> {
     return new Promise(async (resolve, reject) => {
@@ -2334,10 +2374,11 @@ export class PdfService {
           },
           {
             table: {
-              widths: [150, "*", 150],
+              widths: ["auto", 150, "*", 150],
               heights: ["auto", "auto", "auto", 70, "auto", "auto"],
               body: [
                 [
+                  {},
                   {},
                   {},
                   `${satker?.kota ? satker.kota : "-"}, ${new Date().toLocaleDateString("id-ID", {
@@ -2346,9 +2387,26 @@ export class PdfService {
                     day: "2-digit",
                   })}`,
                 ],
-                [`Mengetahui`, {}, `Yang Menerangkan`],
-                [`${profil.jab_ttd_kp4}`, {}, {}],
+                [{}, `Mengetahui`, {}, `Yang Menerangkan`],
                 [
+                  {
+                    text:
+                      penandatangan.statusJabatan === "Pelaksana Harian"
+                        ? "Plh."
+                        : penandatangan.statusJabatan === "Pelaksana Tugas"
+                          ? "Plt."
+                          : "",
+                    alignment: "right",
+                  },
+                  `${this.gabungJabatanUnit(
+                    penandatangan.namaJabatan,
+                    penandatangan.organisasi.split(",")[0]
+                  )}`,
+                  {},
+                  {},
+                ],
+                [
+                  {},
                   {
                     text: "$",
                     characterSpacing: 2,
@@ -2362,11 +2420,12 @@ export class PdfService {
                   },
                 ],
                 [
+                  {},
                   { text: "Ditandatangani secara elektronik", fontSize: 7 },
                   {},
                   { text: "Ditandatangani secara elektronik", fontSize: 7 },
                 ],
-                [profil.nama_ttd_kp4, {}, nama],
+                [{}, penandatangan.nama, {}, nama],
               ],
             },
             margin: [0, 10, 20, 0],
@@ -2391,7 +2450,7 @@ export class PdfService {
     kurang,
     makan,
     lembur,
-    profil,
+    penandatangan,
     tukin,
     bulan,
     tahun,
@@ -2406,7 +2465,7 @@ export class PdfService {
     kurang: DataKurang | null;
     makan: DataMakan | null;
     lembur: DataLembur | null;
-    profil: DataProfil;
+    penandatangan: Pejabat;
     tukin: DataTukin | null;
     bulan: RefBulan;
     tahun: string;
@@ -2519,9 +2578,10 @@ export class PdfService {
             alignment: "center",
           },
           {
-            text: `Yang bertandatangan dibawah ini, ${
-              profil.jab_ttd_skp ? profil.jab_ttd_skp : "-"
-            }, ${satker.nmsatker ? satker.nmsatker : "-"} menerangkan bahwa:`,
+            text: `Yang bertandatangan dibawah ini, ${this.gabungJabatanUnit(
+              penandatangan.namaJabatan,
+              penandatangan.organisasi.split(",")[0]
+            )}, ${satker.nmsatker ? satker.nmsatker : "-"} menerangkan bahwa:`,
           },
           {
             table: {
@@ -3119,8 +3179,18 @@ export class PdfService {
             month: "long",
             day: "2-digit",
           })}`,
-          jabatan: `${profil.jab_ttd_skp}`,
-          nama: `${profil.nama_ttd_skp}`,
+          jabatan: `${this.gabungJabatanUnit(
+            penandatangan.namaJabatan,
+            penandatangan.organisasi.split(",")[0]
+          )}`,
+          nama: `${penandatangan.nama}`,
+          statusJabatan: `${
+            penandatangan.statusJabatan === "Pelaksana Harian"
+              ? "Plh."
+              : penandatangan.statusJabatan === "Pelaksana Tugas"
+                ? "Plt."
+                : ""
+          }`,
         });
 
         const pdf = await generatePdf({

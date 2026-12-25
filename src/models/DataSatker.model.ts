@@ -1,5 +1,6 @@
-import { DataTypes, Model, Optional } from "sequelize";
+import { DataTypes, HasMany, Model, Optional } from "sequelize";
 import sequelize from "@/config/db.config";
+import RefPenandatangan from "./RefPenandatangan.model";
 
 type DataSatkerAttributes = {
   id: number;
@@ -30,6 +31,12 @@ class DataSatker
   public subheader2!: string;
   public subheader3!: string;
   public kota!: string;
+
+  public Penandatangan!: RefPenandatangan[];
+
+  public static associations: {
+    Penandatangan: HasMany<RefPenandatangan, DataSatker>;
+  };
 }
 
 DataSatker.init(

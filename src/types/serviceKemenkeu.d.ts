@@ -122,6 +122,7 @@ export interface Profile2 {
     kodeIndukOrganisasi: string;
     organisasi: string;
     tanggalMulai: string;
+    tanggalSelesai: string | undefined;
     grading: number;
     jenisJabatan: string;
     kodeEselon: string;
@@ -161,4 +162,13 @@ export interface Profile2 {
     creationTime: string;
   };
   createdAt: string;
+}
+
+export interface Pejabat {
+  kodeJabatan: string;
+  nama: string;
+  nip: string;
+  statusJabatan: "Definitif" | "Pelaksana Tugas" | "Pelaksana Harian";
+  namaJabatan: string;
+  organisasi: string;
 }

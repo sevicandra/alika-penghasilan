@@ -11,9 +11,9 @@ import {
   DataCetak,
   DataGaji,
   DataNomor,
-  DataProfil,
   DataSatker,
   RefBulan,
+  RefPenandatangan,
   ViewGaji,
 } from "@/repositories";
 
@@ -24,7 +24,6 @@ export const DaftarGajiControllerV1 = {
       if (!t) {
         throw new InternalServerError("Transaction not found");
       }
-      const current_tahun = new Date().getFullYear().toString();
       const { bulan, tahun, nip, kdsatker: kode_satker_params } = req.body;
       const {
         nama: name,
@@ -45,9 +44,21 @@ export const DaftarGajiControllerV1 = {
       if (!satker) {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "SKP" },
+      });
+
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
+      }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
       }
       const gaji = await DataGaji.findOne({
         where: {
@@ -70,7 +81,7 @@ export const DaftarGajiControllerV1 = {
       const pdf = await PdfService.DaftarGaji({
         satker: satker,
         gaji: gaji,
-        profil: profil,
+        penandatangan: penandatangan,
         bulan: dataBulan,
         viewGaji: viewGaji,
         tahun: tahun,
@@ -117,9 +128,21 @@ export const DaftarGajiControllerV1 = {
       if (!satker) {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "SKP" },
+      });
+
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
+      }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
       }
       const gaji = await DataGaji.findOne({
         where: {
@@ -144,7 +167,7 @@ export const DaftarGajiControllerV1 = {
       const pdf = await PdfService.DaftarGaji({
         satker: satker,
         gaji: gaji,
-        profil: profil,
+        penandatangan: penandatangan,
         bulan: dataBulan,
         viewGaji: viewGaji,
         tahun: tahun,
@@ -161,8 +184,8 @@ export const DaftarGajiControllerV1 = {
         {
           tahun: current_tahun,
           nip_asal: nip,
-          nip_tujuan: profil.nip_ttd_skp,
-          nama_tujuan: profil.nama_ttd_skp,
+          nip_tujuan: penandatangan.nip,
+          nama_tujuan: penandatangan.nama,
           jenis: "daftar-gaji",
           nomor: `${Number(dataNomor.no_urut_daftar)}/${dataNomor.ext_daftar}/${current_tahun}`,
           tanggal: Math.round(Date.now() / 1000),
@@ -179,12 +202,12 @@ export const DaftarGajiControllerV1 = {
       dataNomor.no_urut_daftar = dataNomor.no_urut_daftar + 1;
       await dataNomor.save({ transaction: t });
       await AlikaService.sendPushNotification({
-        nip: profil.nip_ttd_skp,
+        nip: penandatangan.nip,
         message: `${name} mengirimkan permohonan Daftar Gaji Bulan ${dataBulan.bulan} Tahun ${tahun}`,
       });
       await AlikaService.sendPushNotification({
         nip: nip,
-        message: `Permohonan Daftar Gaji Bulan ${dataBulan.bulan} Tahun ${tahun} sedang diproses oleh ${profil.nama_ttd_skp}.`,
+        message: `Permohonan Daftar Gaji Bulan ${dataBulan.bulan} Tahun ${tahun} sedang diproses oleh ${penandatangan.nama}.`,
       });
 
       successResponse(res, "Permohonan berhasil di kirim.");

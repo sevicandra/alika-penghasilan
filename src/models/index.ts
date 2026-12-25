@@ -14,6 +14,7 @@ import DataUnitPegawai from "./DataUnitPegawai.model";
 import RefBulan from "./RefBulan.model";
 import RefJabatan from "./RefJabatan.model";
 import RefPangkat from "./RefPangkat.model";
+import RefPenandatangan from "./RefPenandatangan.model";
 import RefSptTahunan from "./RefSptTahunan.model";
 import User from "./User.model";
 import ViewGaji from "./ViewGaji.model";
@@ -85,6 +86,18 @@ ViewTukinRutin.belongsTo(RefBulan, {
   as: "Bulan",
 });
 
+RefPenandatangan.belongsTo(DataSatker, {
+  foreignKey: "kdsatker",
+  targetKey: "kdsatker",
+  as: "Satker",
+});
+
+DataSatker.hasMany(RefPenandatangan, {
+  foreignKey: "kdsatker",
+  sourceKey: "kdsatker",
+  as: "Penandatangan",
+});
+
 export {
   DataCetak,
   DataGaji,
@@ -110,5 +123,6 @@ export {
   ViewPajakGaji,
   ViewPajakKurang,
   User,
+  RefPenandatangan,
   sequelize,
 };

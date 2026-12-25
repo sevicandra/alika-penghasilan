@@ -15,6 +15,7 @@ import PenghasilanLain from "./PenghasilanLain";
 import Profil from "./Profil";
 import RefJabatan from "./RefJabatan";
 import RefPangkat from "./RefPangkat";
+import RefPenandatangan from "./RefPenandatangan";
 import RefSatker from "./RefSatker";
 import RefSptTahunan from "./RefSptTahunan";
 import Skp from "./Skp";
@@ -46,5 +47,6 @@ router.use("/Skp", Skp);
 router.use("/UangLembur", UangLembur);
 router.use("/UangMakan", UangMakan);
 router.use("/Penghasilan", Penghasilan);
+router.use("/RefPenandatangan", RefPenandatangan);
 
 export default router;

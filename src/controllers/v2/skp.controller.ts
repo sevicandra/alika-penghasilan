@@ -20,10 +20,10 @@ import {
   DataLembur,
   DataMakan,
   DataNomor,
-  DataProfil,
   DataSatker,
   DataTukin,
   RefBulan,
+  RefPenandatangan,
 } from "@/repositories";
 
 export const SkpControllerV2 = {
@@ -37,7 +37,7 @@ export const SkpControllerV2 = {
       if (!nip) {
         throw new AuthorizationError("Pengguna tidak dapat di verifikasi");
       }
-      const current_tahun = new Date().getFullYear().toString();
+
       const { bulan, tahun } = req.body;
       const {
         nama: name,
@@ -59,10 +59,23 @@ export const SkpControllerV2 = {
       if (!satker) {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "SKP" },
+      });
+
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
       }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
+      }
+
       const gaji = await DataGaji.findOne({
         where: {
           nip: nip,
@@ -116,8 +129,8 @@ export const SkpControllerV2 = {
         kurang: kurang,
         makan: makan,
         lembur: lembur,
-        profil: profil,
         tukin: tukin,
+        penandatangan: penandatangan,
         bulan: dataBulan,
         tahun: tahun,
         nama: name,
@@ -169,9 +182,21 @@ export const SkpControllerV2 = {
       if (!satker) {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "SKP" },
+      });
+
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
+      }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
       }
       const gaji = await DataGaji.findOne({
         where: {
@@ -228,8 +253,8 @@ export const SkpControllerV2 = {
         kurang: kurang,
         makan: makan,
         lembur: lembur,
-        profil: profil,
         tukin: tukin,
+        penandatangan: penandatangan,
         bulan: dataBulan,
         tahun: tahun,
         nama: name,
@@ -246,8 +271,8 @@ export const SkpControllerV2 = {
         {
           tahun: current_tahun,
           nip_asal: nip,
-          nip_tujuan: profil.nip_ttd_skp,
-          nama_tujuan: profil.nama_ttd_skp,
+          nip_tujuan: penandatangan.nip,
+          nama_tujuan: penandatangan.nama,
           jenis: "skp",
           nomor: `${Number(dataNomor.no_urut_skp)}/${dataNomor.ext_skp}/${current_tahun}`,
           tanggal: Math.round(Date.now() / 1000),
@@ -264,12 +289,12 @@ export const SkpControllerV2 = {
       dataNomor.no_urut_skp = dataNomor.no_urut_skp + 1;
       await dataNomor.save({ transaction: t });
       await AlikaService.sendPushNotification({
-        nip: profil.nip_ttd_skp,
+        nip: penandatangan.nip,
         message: `${name} mengirimkan permohonan SKP Bulan ${dataBulan.bulan} Tahun ${tahun}`,
       });
       await AlikaService.sendPushNotification({
         nip: nip,
-        message: `Permohonan SKP Bulan ${dataBulan.bulan} Tahun ${tahun} sedang diproses oleh ${profil.nama_ttd_skp}.`,
+        message: `Permohonan SKP Bulan ${dataBulan.bulan} Tahun ${tahun} sedang diproses oleh ${penandatangan.nama}.`,
       });
 
       successResponse(res, "Permohonan berhasil di kirim.");

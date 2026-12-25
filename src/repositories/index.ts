@@ -13,6 +13,7 @@ import { DataUnitPegawaiRepository } from "./data-unit-pegawai";
 import { RefBulanRepository } from "./ref-bulan";
 import { RefJabatanRepository } from "./ref-jabatan";
 import { RefPangkatRepository } from "./ref-pangkat";
+import { RefPenandatanganRepository } from "./ref-penandatangan";
 import { RefSptTahunanRepository } from "./ref-spt-tahunan";
 import { UserRepository } from "./user";
 import { ViewGajiRepository } from "./view-gaji";
@@ -47,6 +48,7 @@ const ViewPajakKurang = new ViewPajakKurangRepository();
 const ViewTukinKurang = new ViewTukinKurangRepository();
 const ViewTukinRutin = new ViewTukinRutinRepository();
 const ViewTukin = new ViewTukinRepository();
+const RefPenandatangan = new RefPenandatanganRepository();
 
 export {
   DataCetak,
@@ -73,4 +75,5 @@ export {
   ViewTukinKurang,
   ViewTukinRutin,
   ViewTukin,
+  RefPenandatangan,
 };

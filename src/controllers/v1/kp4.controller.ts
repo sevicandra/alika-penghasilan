@@ -7,7 +7,7 @@ import { minioService } from "@/services/minio-service";
 import { PdfService } from "@/services/pdf.service";
 import { ExternalServiceError, InternalServerError, NotFoundError } from "@/utils/errors";
 import { fileResponse, successResponse } from "@/helpers/respose.helper";
-import { DataCetak, DataGaji, DataNomor, DataProfil, DataSatker } from "@/repositories";
+import { DataCetak, DataGaji, DataNomor, DataSatker, RefPenandatangan } from "@/repositories";
 
 export const Kp4ControllerV1 = {
   preview: asyncHandler(
@@ -16,8 +16,7 @@ export const Kp4ControllerV1 = {
       if (!t) {
         throw new InternalServerError("Transaction not found");
       }
-      const current_tahun = new Date().getFullYear().toString();
-      const { nip } = req.body;
+      const { nip, kdsatker: kode_satker_params } = req.body;
       const {
         tempatLahir: tempatLahir,
         tanggalLahir: tanggalLahir,
@@ -25,23 +24,16 @@ export const Kp4ControllerV1 = {
         nama: name,
         namaSatker: namaSatker,
         pangkat: pangkat,
-        kdSatker: kode_satker,
+        kdSatker: kode_satker_hris,
       } = await KemenkeuService.getProfilHris2({ nip });
-      if (
-        !tempatLahir ||
-        !tanggalLahir ||
-        !jabatan ||
-        !name ||
-        !namaSatker ||
-        !pangkat ||
-        !kode_satker
-      ) {
+      const kode_satker = kode_satker_hris || kode_satker_params;
+
+      if (!tempatLahir || !tanggalLahir || !jabatan || !name || !pangkat) {
         throw new ExternalServiceError("KemenkeuService", "Data HRIS Tidak Lengkap");
       }
+
       const jabatanDefinitif = jabatan.find((j) => j.statusJabatan == "Definitif");
-      if (!jabatanDefinitif) {
-        throw new ExternalServiceError("KemenkeuService", "Data Jabatan Definitif tidak ditemukan");
-      }
+
       const keluarga = await KemenkeuService.getKeluarga({ nip });
       keluarga.sort(
         (a: any, b: any) => new Date(a.TanggalLahir).getTime() - new Date(b.TanggalLahir).getTime()
@@ -54,10 +46,28 @@ export const Kp4ControllerV1 = {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
 
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+      const nama_satker = namaSatker || satker.nmsatker;
+
+      if (!nama_satker) {
+        throw new NotFoundError("Satker Tidak Ditemukan");
+      }
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "KP4" },
+      });
+
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
       }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
+      }
+
       const dataGaji = await DataGaji.findOne({
         where: { nip: nip, bulan: { [Op.lte]: 12 } },
         order: [
@@ -75,10 +85,10 @@ export const Kp4ControllerV1 = {
         nama: name,
         tempatLahir: tempatLahir,
         tanggalLahir: tanggalLahir,
-        jabatan: jabatanDefinitif.namaJabatan,
-        namaSatker: namaSatker,
+        jabatan: jabatanDefinitif?.namaJabatan ?? "-",
+        namaSatker: nama_satker,
         golongan: `${pangkat.namaPangkat} / ${pangkat.kodeGolongan}`,
-        profil: profil,
+        penandatangan: penandatangan,
         satker: satker,
       });
 
@@ -97,7 +107,7 @@ export const Kp4ControllerV1 = {
         throw new InternalServerError("Transaction not found");
       }
       const current_tahun = new Date().getFullYear().toString();
-      const { nip } = req.body;
+      const { nip, kdsatker: kode_satker_params } = req.body;
       const {
         tempatLahir: tempatLahir,
         tanggalLahir: tanggalLahir,
@@ -105,8 +115,10 @@ export const Kp4ControllerV1 = {
         nama: name,
         namaSatker: namaSatker,
         pangkat: pangkat,
-        kdSatker: kode_satker,
+        kdSatker: kode_satker_hris,
       } = await KemenkeuService.getProfilHris2({ nip });
+      const kode_satker = kode_satker_hris || kode_satker_params;
+
       if (
         !tempatLahir ||
         !tanggalLahir ||
@@ -120,9 +132,6 @@ export const Kp4ControllerV1 = {
       }
 
       const jabatanDefinitif = jabatan.find((j) => j.statusJabatan == "Definitif");
-      if (!jabatanDefinitif) {
-        throw new ExternalServiceError("KemenkeuService", "Data Jabatan Definitif tidak ditemukan");
-      }
       const keluarga = await KemenkeuService.getKeluarga({ nip });
       keluarga.sort(
         (a: any, b: any) => new Date(a.TanggalLahir).getTime() - new Date(b.TanggalLahir).getTime()
@@ -135,9 +144,20 @@ export const Kp4ControllerV1 = {
         throw new NotFoundError("Satker Tidak Ditemukan");
       }
 
-      const profil = await DataProfil.getPenandatangan(kode_satker, current_tahun, t);
-      if (!profil) {
+      const nama_satker = namaSatker || satker.nmsatker;
+
+      const ref_penandatangan = await RefPenandatangan.findOne({
+        where: { kdsatker: kode_satker, jenis: "KP4" },
+      });
+      if (!ref_penandatangan) {
         throw new NotFoundError("Referensi Penandatangan Tidak Ditemukan");
+      }
+
+      const penandatangan = await KemenkeuService.getPejabat({
+        idJabatan: ref_penandatangan.id_jabatan,
+      });
+      if (!penandatangan) {
+        throw new NotFoundError("Penandatangan Tidak Ditemukan");
       }
       const dataGaji = await DataGaji.findOne({
         where: { nip: nip, bulan: { [Op.lte]: 12 } },
@@ -158,10 +178,10 @@ export const Kp4ControllerV1 = {
         nama: name,
         tempatLahir: tempatLahir,
         tanggalLahir: tanggalLahir,
-        jabatan: jabatanDefinitif.namaJabatan,
-        namaSatker: namaSatker,
+        jabatan: jabatanDefinitif?.namaJabatan ?? "-",
+        namaSatker: nama_satker,
         golongan: `${pangkat.namaPangkat} / ${pangkat.kodeGolongan}`,
-        profil: profil,
+        penandatangan: penandatangan,
         satker: satker,
       });
 
@@ -177,7 +197,7 @@ export const Kp4ControllerV1 = {
           jenis: "KP4S",
           nomor: `${Number(dataNomor.no_urut_kp4)}/${dataNomor.ext_kp4}/${current_tahun}`,
           tanggal: Math.round(Date.now() / 1000),
-          tujuan: `${profil.nama_ttd_kp4}/${profil.nip_ttd_kp4}`,
+          tujuan: `${penandatangan.nama}/${penandatangan.nip}`,
           perihal: `KP4 Tahun ${new Date().getFullYear()}`,
           file: filename,
           status: 0,

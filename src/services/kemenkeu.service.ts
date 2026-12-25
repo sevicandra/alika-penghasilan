@@ -1,4 +1,5 @@
 import axios from "axios";
+import { isEqual } from "lodash";
 import { redisService } from "@/services/redis-service";
 import logger from "@/utils/Logger.utils";
 import {
@@ -9,7 +10,7 @@ import {
 } from "@/utils/errors";
 import { appConfig } from "@/config/app.config";
 import { ServiceKemenkeuConfig } from "@/config/serviceKemenkeu.config";
-import { Keluarga, Profile, Profile2 } from "@/types/serviceKemenkeu";
+import { Keluarga, Pejabat, Profile, Profile2 } from "@/types/serviceKemenkeu";
 
 const API_TIMEOUT = 5000;
 
@@ -251,6 +252,147 @@ export class KemenkeuService {
       });
 
       throw new ExternalServiceError("KemenkeuService", "Failed to get Profil");
+    }
+  }
+
+  static async getPejabat({
+    idJabatan,
+    bypassCache = false,
+  }: {
+    idJabatan: string | number;
+    bypassCache?: boolean;
+  }): Promise<Pejabat> {
+    try {
+      const cacheKey = `${appConfig.NAME}:KemenkeuService:Pejabat:${idJabatan}`;
+      if (!bypassCache) {
+        const cachedPejabat = await redisService.get<Pejabat>(cacheKey);
+        if (cachedPejabat) {
+          return cachedPejabat;
+        }
+      }
+
+      const response = await axios.get(
+        `${ServiceKemenkeuConfig.BASE_URI}/hris2/profil/api/Profile/GetAllPegawai?Filters=JabatanHasIdJabatan==${idJabatan}`,
+        {
+          headers: {
+            Authorization: `Bearer ${await this.getAccessToken()}`,
+          },
+          timeout: API_TIMEOUT,
+        }
+      );
+
+      if (!response.data?.data) {
+        throw new ExternalServiceError("KemenkeuService", "Invalid Pejabat response format");
+      }
+
+      const pejabat = response.data.data as Profile2[];
+
+      if (!pejabat?.length) {
+        throw new ExternalServiceError("KemenkeuService", "Invalid Pejabat response format");
+      }
+
+      // cek apakah tanggal selesai pada jabatan masih berlaku (jika undefinied berarti tidak ada batas waktu exp)
+      // jika jika lebih dari 1 yg berlaku ambil yg tanggal mulainya lebih baru
+      const now = new Date();
+      const candidates: { profile: Profile2; jabatan: Profile2["jabatan"][number] }[] = [];
+
+      for (const p of pejabat) {
+        if (!p.jabatan) continue;
+        for (const j of p.jabatan) {
+          if (j.idJabatan.toString() === idJabatan.toString()) {
+            const tanggalSelesai = j.tanggalSelesai ? new Date(j.tanggalSelesai) : null;
+            const isActive = !tanggalSelesai || tanggalSelesai >= now;
+            if (isActive) {
+              candidates.push({ profile: p, jabatan: j });
+            }
+          }
+        }
+      }
+
+      if (candidates.length === 0) {
+        throw new NotFoundError(`Pejabat with idJabatan ${idJabatan}`);
+      }
+
+      // Sort candidates by tanggalMulai in descending order (newest first)
+      candidates.sort((a, b) => {
+        const dateA = new Date(a.jabatan.tanggalMulai).getTime();
+        const dateB = new Date(b.jabatan.tanggalMulai).getTime();
+        return dateB - dateA;
+      });
+
+      const chosen = candidates[0];
+
+      let statusJabatan: "Definitif" | "Pelaksana Tugas" | "Pelaksana Harian" = "Definitif";
+      const sj = chosen.jabatan.statusJabatan?.toLowerCase() || "";
+      if (sj.includes("tugas") || sj.includes("plt")) {
+        statusJabatan = "Pelaksana Tugas";
+      } else if (sj.includes("harian") || sj.includes("plh")) {
+        statusJabatan = "Pelaksana Harian";
+      }
+
+      const result: Pejabat = {
+        kodeJabatan: idJabatan.toString(),
+        nama: chosen.profile.nama,
+        nip: chosen.profile.nip18,
+        statusJabatan,
+        namaJabatan: chosen.jabatan.namaJabatan,
+        organisasi: chosen.jabatan.organisasi,
+      };
+
+      await redisService.set(cacheKey, result, 12 * 60 * 60); // 12 hours
+
+      return result;
+    } catch (error) {
+      if (
+        error instanceof ExternalServiceError ||
+        error instanceof TimeoutError ||
+        error instanceof AuthenticationError ||
+        error instanceof NotFoundError
+      ) {
+        throw error;
+      }
+
+      if (axios.isAxiosError(error) && error.code === "ECONNABORTED") {
+        logger.error("Pejabat API timeout", { idJabatan });
+        throw new TimeoutError("Kemenkeu Pejabat Service");
+      }
+
+      logger.error("Failed to get Pejabat from Kemenkeu", {
+        idJabatan,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      throw new ExternalServiceError("KemenkeuService", "Failed to get Pejabat");
+    }
+  }
+
+  static async refreshPejabatCache(idJabatan: string | number): Promise<void> {
+    try {
+      const cacheKey = `${appConfig.NAME}:KemenkeuService:Pejabat:${idJabatan}`;
+      const cachedPejabat = await redisService.get<Pejabat>(cacheKey);
+
+      const freshPejabat = await this.getPejabat({ idJabatan, bypassCache: true });
+
+      if (cachedPejabat) {
+        const isChanged = !isEqual(cachedPejabat, freshPejabat);
+        if (isChanged) {
+          logger.info("Pejabat data changed, cache updated", {
+            idJabatan,
+            old: cachedPejabat,
+            new: freshPejabat,
+          });
+        } else {
+          logger.info("Pejabat cache refreshed, no changes detected", { idJabatan });
+        }
+      } else {
+        logger.info("No existing pejabat cache found, initialized new cache entry", { idJabatan });
+      }
+    } catch (error) {
+      logger.error("Failed to refresh Pejabat cache", {
+        idJabatan,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
     }
   }
 }
