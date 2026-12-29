@@ -50,9 +50,11 @@ export const Kp4ControllerV2 = {
       if (!jabatanDefinitif) {
         throw new ExternalServiceError("KemenkeuService", "Data Jabatan Definitif tidak ditemukan");
       }
-      const keluarga = await KemenkeuService.getKeluarga({ nip });
+      const profil = await KemenkeuService.getProfilHris2({ nip });
+
+      const { keluarga } = await KemenkeuService.getProfilLengkap(profil.idPegawai!);
       keluarga.sort(
-        (a: any, b: any) => new Date(a.TanggalLahir).getTime() - new Date(b.TanggalLahir).getTime()
+        (a, b) => new Date(a.tanggalLahir).getTime() - new Date(b.tanggalLahir).getTime()
       );
 
       const satker = await DataSatker.findOne({
@@ -145,9 +147,11 @@ export const Kp4ControllerV2 = {
       if (!jabatanDefinitif) {
         throw new ExternalServiceError("KemenkeuService", "Data Jabatan Definitif tidak ditemukan");
       }
-      const keluarga = await KemenkeuService.getKeluarga({ nip });
+      const profil = await KemenkeuService.getProfilHris2({ nip });
+
+      const { keluarga } = await KemenkeuService.getProfilLengkap(profil.idPegawai!);
       keluarga.sort(
-        (a: any, b: any) => new Date(a.TanggalLahir).getTime() - new Date(b.TanggalLahir).getTime()
+        (a, b) => new Date(a.tanggalLahir).getTime() - new Date(b.tanggalLahir).getTime()
       );
 
       const satker = await DataSatker.findOne({

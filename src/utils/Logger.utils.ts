@@ -17,7 +17,7 @@ class MinioTransport extends Transport {
   constructor(opts?: Transport.TransportStreamOptions) {
     super(opts);
     this.level = appConfig.LEVEL_LOG;
-    
+
     // Start batch processor
     this.startBatchProcessor();
   }
@@ -56,11 +56,9 @@ class MinioTransport extends Transport {
     try {
       const date = new Date();
       const fileName = `log/log-${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}.log`;
-      
+
       // Build batch content
-      const batchContent = batch
-        .map((item) => JSON.stringify(item.info))
-        .join("\n") + "\n";
+      const batchContent = batch.map((item) => JSON.stringify(item.info)).join("\n") + "\n";
 
       // Get existing content
       let existingContent = Buffer.from("");
@@ -77,10 +75,7 @@ class MinioTransport extends Transport {
       }
 
       // Combine and upload
-      const newContent = Buffer.concat([
-        existingContent,
-        Buffer.from(batchContent),
-      ]);
+      const newContent = Buffer.concat([existingContent, Buffer.from(batchContent)]);
 
       await minioService.uploadFile(newContent, fileName, "text/plain");
 
@@ -94,7 +89,7 @@ class MinioTransport extends Transport {
       });
     } catch (error) {
       console.error("Error processing batch logs to MinIO:", error);
-      
+
       // Still execute callbacks to prevent hanging
       batch.forEach((item) => {
         try {
@@ -105,7 +100,7 @@ class MinioTransport extends Transport {
       });
     } finally {
       this.isProcessing = false;
-      
+
       // Process remaining queue if exists
       if (this.logQueue.length > 0) {
         this.processBatch();
@@ -133,7 +128,7 @@ class MinioTransport extends Transport {
     if (this.logQueue.length > 0) {
       await this.processBatch();
     }
-    return ;
+    return;
   }
 }
 
@@ -157,20 +152,14 @@ const logger = winston.createLogger({
         )
       ),
     }),
-    new winston.transports.File({ 
-      filename: "error.log", 
+    new winston.transports.File({
+      filename: "error.log",
       level: "error",
-      format: winston.format.combine(
-        winston.format.timestamp(),
-        winston.format.json()
-      ),
+      format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
     }),
-    new winston.transports.File({ 
+    new winston.transports.File({
       filename: "combined.log",
-      format: winston.format.combine(
-        winston.format.timestamp(),
-        winston.format.json()
-      ),
+      format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
     }),
     new MinioTransport({ level: appConfig.LEVEL_LOG }),
   ],

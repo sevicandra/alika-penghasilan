@@ -10,7 +10,7 @@ import {
 } from "@/utils/errors";
 import { appConfig } from "@/config/app.config";
 import { ServiceKemenkeuConfig } from "@/config/serviceKemenkeu.config";
-import { Keluarga, Pejabat, Profile, Profile2 } from "@/types/serviceKemenkeu";
+import { Pejabat, ProfilLengkap, Profile2 } from "@/types/serviceKemenkeu";
 
 const API_TIMEOUT = 5000;
 
@@ -47,112 +47,6 @@ export class KemenkeuService {
         "Failed to get access token",
         error as Error
       );
-    }
-  }
-
-  static async getProfil({ nip }: { nip: string }): Promise<Profile> {
-    try {
-      const cacheKey = `${appConfig.NAME}:KemenkeuService:Profil:${nip}`;
-      const cachedProfil = await redisService.get<Profile>(cacheKey);
-      if (cachedProfil) {
-        return cachedProfil;
-      }
-
-      const response = await axios.get(
-        `${ServiceKemenkeuConfig.BASE_URI}/hris/profil/Pegawai/GetByNip/${nip}`,
-        {
-          headers: {
-            Authorization: `Bearer ${await this.getAccessToken()}`,
-          },
-          timeout: API_TIMEOUT,
-        }
-      );
-
-      if (!response.data?.Data) {
-        throw new ExternalServiceError("KemenkeuService", "Invalid Profil response format");
-      }
-
-      const profil = response.data.Data as Profile;
-
-      await redisService.set(cacheKey, profil, 60 * 60);
-
-      return profil;
-    } catch (error) {
-      if (
-        error instanceof ExternalServiceError ||
-        error instanceof TimeoutError ||
-        error instanceof AuthenticationError
-      ) {
-        throw error;
-      }
-
-      if (axios.isAxiosError(error)) {
-        if (error.code === "ECONNABORTED") {
-          logger.error("Profil API timeout", { nip });
-          throw new TimeoutError("Kemenkeu Profil Service");
-        }
-        if (error.response?.status === 404) {
-          logger.warn("Profil not found", { nip });
-          throw new NotFoundError(`Profile for NIP: ${nip}`);
-        }
-      }
-
-      logger.error("Failed to get Profil from Kemenkeu", {
-        nip,
-        error: error instanceof Error ? error.message : String(error),
-      });
-
-      throw new ExternalServiceError("KemenkeuService", "Failed to get Profil");
-    }
-  }
-
-  static async getKeluarga({ nip }: { nip: string }): Promise<Keluarga[]> {
-    try {
-      const cacheKey = `${appConfig.NAME}:KemenkeuService:Keluarga:${nip}`;
-      const cachedKeluarga = await redisService.get<Keluarga[]>(cacheKey);
-      if (cachedKeluarga) {
-        return cachedKeluarga;
-      }
-
-      const response = await axios.get(
-        `${ServiceKemenkeuConfig.BASE_URI}/hris/keluarga/Riwayat/GetKeluargaByNip/${nip}?limit=0`,
-        {
-          headers: {
-            Authorization: `Bearer ${await this.getAccessToken()}`,
-          },
-          timeout: API_TIMEOUT,
-        }
-      );
-
-      if (!response.data?.Data) {
-        throw new ExternalServiceError("KemenkeuService", "Invalid Keluarga response format");
-      }
-
-      const keluarga = response.data.Data as Keluarga[];
-
-      await redisService.set(cacheKey, keluarga, 60 * 60);
-
-      return keluarga;
-    } catch (error) {
-      if (
-        error instanceof ExternalServiceError ||
-        error instanceof TimeoutError ||
-        error instanceof AuthenticationError
-      ) {
-        throw error;
-      }
-
-      if (axios.isAxiosError(error) && error.code === "ECONNABORTED") {
-        logger.error("Keluarga API timeout", { nip });
-        throw new TimeoutError("Kemenkeu Keluarga Service");
-      }
-
-      logger.error("Failed to get Keluarga from Kemenkeu", {
-        nip,
-        error: error instanceof Error ? error.message : String(error),
-      });
-
-      throw new ExternalServiceError("KemenkeuService", "Failed to get Keluarga");
     }
   }
 
@@ -199,55 +93,6 @@ export class KemenkeuService {
 
       logger.error("Failed to get Profil2 from Kemenkeu", {
         nip,
-        error: error instanceof Error ? error.message : String(error),
-      });
-
-      throw new ExternalServiceError("KemenkeuService", "Failed to get Profil");
-    }
-  }
-
-  static async getDaftarPegawai({ kdsatker }: { kdsatker: string }): Promise<Profile[]> {
-    try {
-      const cacheKey = `${appConfig.NAME}:KemenkeuService:DaftarPegawai:${kdsatker}`;
-      const cachedDaftarPegawai = await redisService.get<Profile[]>(cacheKey);
-      if (cachedDaftarPegawai) {
-        return cachedDaftarPegawai;
-      }
-      const response = await axios.get(
-        `${ServiceKemenkeuConfig.BASE_URI}/hris/profil/pegawai/getByKodeSatker?kdSatker=${kdsatker}`,
-        {
-          headers: {
-            Authorization: `Bearer ${await this.getAccessToken()}`,
-          },
-          timeout: API_TIMEOUT,
-        }
-      );
-
-      if (!response.data?.Data) {
-        throw new ExternalServiceError("KemenkeuService", "Invalid Profil response format");
-      }
-
-      const profil = response.data.Data as Profile[];
-
-      await redisService.set(cacheKey, profil, 60 * 60);
-
-      return profil;
-    } catch (error) {
-      if (
-        error instanceof ExternalServiceError ||
-        error instanceof TimeoutError ||
-        error instanceof AuthenticationError
-      ) {
-        throw error;
-      }
-
-      if (axios.isAxiosError(error) && error.code === "ECONNABORTED") {
-        logger.error("Daftar Pegawai API timeout", { kdsatker });
-        throw new TimeoutError("Kemenkeu Daftar Pegawai Service");
-      }
-
-      logger.error("Failed to get Daftar Pegawai from Kemenkeu", {
-        kdsatker,
         error: error instanceof Error ? error.message : String(error),
       });
 
@@ -393,6 +238,108 @@ export class KemenkeuService {
         error: error instanceof Error ? error.message : String(error),
       });
       throw error;
+    }
+  }
+
+  static async getProfilLengkap(idPegawai: number): Promise<ProfilLengkap> {
+    try {
+      const cacheKey = `${appConfig.NAME}:KemenkeuService:ProfilLengkap:${idPegawai}`;
+      const cachedProfil = await redisService.get<ProfilLengkap>(cacheKey);
+
+      if (cachedProfil) {
+        return cachedProfil;
+      }
+
+      const response = await axios.get(
+        `${ServiceKemenkeuConfig.BASE_URI2}/HrisProfilPegawai/1.0/profil-pegawai-lengkap?idPegawai=${idPegawai}`,
+        {
+          headers: {
+            Authorization: `Bearer ${await this.getAccessToken()}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          timeout: API_TIMEOUT,
+        }
+      );
+
+      if (!response.data?.data) {
+        throw new ExternalServiceError("KemenkeuService", "Invalid Profil Lengkap response format");
+      }
+
+      const profil = response.data.data as ProfilLengkap;
+
+      await redisService.set(cacheKey, profil, 60 * 60);
+
+      return profil;
+    } catch (error) {
+      if (
+        error instanceof ExternalServiceError ||
+        error instanceof TimeoutError ||
+        error instanceof AuthenticationError
+      ) {
+        throw error;
+      }
+
+      if (axios.isAxiosError(error) && error.code === "ECONNABORTED") {
+        logger.error("Profil Lengkap API timeout", { idPegawai });
+        throw new TimeoutError("Kemenkeu Profil Lengkap Service");
+      }
+
+      logger.error("Failed to get Profil Lengkap from Kemenkeu", {
+        idPegawai,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      throw new ExternalServiceError("KemenkeuService", "Failed to get Profil");
+    }
+  }
+
+  static async getDaftarPegawai2({ kdsatker }: { kdsatker: string }): Promise<Profile2[]> {
+    try {
+      const cacheKey = `${appConfig.NAME}:KemenkeuService:DaftarPegawai2:${kdsatker}`;
+      const cachedDaftarPegawai = await redisService.get<Profile2[]>(cacheKey);
+      if (cachedDaftarPegawai) {
+        return cachedDaftarPegawai;
+      }
+      const response = await axios.get(
+        `${ServiceKemenkeuConfig.BASE_URI2}/HrisProfil/2.0/api/Profile/GetAllPegawai?Filters=KdSatker==${kdsatker}&pageSize=10000`,
+        {
+          headers: {
+            Authorization: `Bearer ${await this.getAccessToken()}`,
+          },
+          timeout: API_TIMEOUT,
+        }
+      );
+
+      if (!response.data?.Data) {
+        throw new ExternalServiceError("KemenkeuService", "Invalid Profil response format");
+      }
+
+      const profil = response.data.Data as Profile2[];
+
+      await redisService.set(cacheKey, profil, 60 * 60);
+
+      return profil;
+    } catch (error) {
+      if (
+        error instanceof ExternalServiceError ||
+        error instanceof TimeoutError ||
+        error instanceof AuthenticationError
+      ) {
+        throw error;
+      }
+
+      if (axios.isAxiosError(error) && error.code === "ECONNABORTED") {
+        logger.error("Daftar Pegawai API timeout", { kdsatker });
+        throw new TimeoutError("Kemenkeu Daftar Pegawai Service");
+      }
+
+      logger.error("Failed to get Daftar Pegawai from Kemenkeu", {
+        kdsatker,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      throw new ExternalServiceError("KemenkeuService", "Failed to get Profil");
     }
   }
 }

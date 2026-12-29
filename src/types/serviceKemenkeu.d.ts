@@ -3,7 +3,7 @@ export interface Keluarga {
   IdrefValiditas: number;
   IdrefStatusData: number | null;
   CreatedDate: string;
-  CreatedBy: 141840;
+  CreatedBy: string;
   Lampiran: string | null;
   AktaCerai: string | null;
   TanggalCerai: string | null;
@@ -18,7 +18,7 @@ export interface Keluarga {
   Hubungan: string;
   JenisKelamin: string;
   StatusTanggungan: string;
-  Idpegawai: 141840;
+  Idpegawai: string;
   Idlama: number | null;
   IdrefStatusHidupKeluarga: string;
   IdrefPekerjaan: number;
@@ -171,4 +171,133 @@ export interface Pejabat {
   statusJabatan: "Definitif" | "Pelaksana Tugas" | "Pelaksana Harian";
   namaJabatan: string;
   organisasi: string;
+}
+
+export interface keluarga2 {
+    idPegawaiKeluarga: number;
+    idLama: number | null;
+    idPegawai: number;
+    jenisKelamin: string;
+    strJenisKelamin: string;
+    idRefStatusHidupKeluarga: string;
+    refStatusHidupKeluarga: string;
+    idRefHubungan: number;
+    refHubungan: string;
+    strHubungan: string | null;
+    idRefStatusMenikah: number;
+    statusMenikah: string;
+    nama: string;
+    tanggalLahir: string;
+    tempatLahir: string;
+    tanggalMenikah: string;
+    aktaNikah: string;
+    tanggalCerai: string | null;
+    aktaCerai: string | null;
+    idRefStatusData: string | null;
+    idRefValiditas: number;
+    noKarsuKaris: string;
+    nik: string;
+    noKK: string;
+    nip: string;
+    alamatTempatTinggal: string;
+    kodePosTempatTinggal: string;
+    tanggalLaporNikah: string;
+    kotaTempatMenikah: string;
+    idRefPekerjaan: number;
+    refPekerjaan: string;
+    idRefStatusTanggungan: number;
+    refStatusTanggungan: string;
+    idRefTingkatPendidikan: number | null;
+    refTingkatPendidikan: number | null;
+    tanggalMeninggal: string | null;
+    nomorAktaMeninggal: string | null;
+    tempatBekerja: string;
+    nomorSuratKeteranganKuliah: string | null;
+    tanggalSuratKeteranganKuliah: string | null;
+    namaAyah: string;
+    namaIbu: string;
+    unggahDokumenAktaKelahiran: string | null;
+    unggahDokumenAktaMeninggal: string | null;
+    unggahDokumenKeteranganKuliah: string | null;
+    unggahDokumenAktaNikah: string | null;
+    unggahDokumenAktaCerai: string | null;
+    roleUpsdm: string;
+    idRefStatusTanggunganBPJS: null;
+    refStatusTanggunganBPJS: null;
+    status: string;
+    createdDate: string;
+    modifiedDate: string;
+}
+
+export interface rekening2 {
+    idpegawaiRekening: number;
+    idpegawai: number;
+    nomorRekening: string;
+    namaPemilikRekening: string;
+    idrefNamaBank: number;
+    namaBank: string;
+    kodeBankSpan: string;
+    cabangBank: string;
+    idrefValiditas: number;
+    jenisPeruntukan: string;
+    lampiran: string | null;
+    createdBy: string;
+    createdDate: string;
+    roleUpsdm: string;
+    status: string;
+}
+
+export interface ProfilLengkap {
+  profil: {
+    idPegawai: number;
+    nip18: string;
+    nip9: string;
+    nama: string;
+    gelarBelakang: string;
+    tempatLahir: string;
+    email: string;
+    noHp: string;
+    tanggalLahir: string;
+    idrefJenisKelamin: string;
+    jenisKelamin: string;
+    agama: string;
+    noKartuPegawai: string;
+    kdSatker: string;
+    namaSatker: string;
+    jabatan: {
+      idPegawaiJabatan: number;
+      idJabatan: number;
+      idJabatanAtasan: number;
+      idRefNamaJabatan: number;
+      namaJabatan: string;
+      statusJabatan: string;
+      esl1: string;
+      esl2: string;
+      esl3: string;
+      esl4: string;
+      idOrganisasi: number;
+      kodeOrganisasi: string;
+      kodeIndukOrganisasi: string;
+      organisasi: string;
+      tanggalMulai: string;
+      jenisJabatan: string;
+      idRefJenjangJabatan: number;
+    }[];
+    pangkat: {
+      idPegawaiPangkat: number;
+      idRefPangkat: number;
+      namaPangkat: string;
+      kodeGolongan: string;
+      tanggalMulai: string;
+    };
+    status: {
+      idPegawaiStatus: number;
+      idRefStatus: number;
+      uraian: string;
+      tanggalMulai: string;
+    };
+    gravatar: string;
+  };
+  rekening: rekening2[];
+  keluarga: keluarga2[];
 }

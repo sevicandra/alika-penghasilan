@@ -20,7 +20,7 @@ import {
 import DataSatker from "@/models/DataSatker.model";
 import ViewPajakGaji from "@/models/ViewPajakGaji.model";
 import ViewPajakKurang from "@/models/ViewPajakKurang.model";
-import { Keluarga, Pejabat } from "@/types/serviceKemenkeu";
+import { Pejabat, keluarga2 } from "@/types/serviceKemenkeu";
 
 export class PdfService {
   static gabungJabatanUnit(jabatan: string, unit: string): string {
@@ -2133,7 +2133,7 @@ export class PdfService {
     penandatangan,
     satker,
   }: {
-    keluargas: Keluarga[];
+    keluargas: keluarga2[];
     gaji: DataGaji;
     nip: string;
     nama: string;
@@ -2319,24 +2319,24 @@ export class PdfService {
                         ...keluargas
                           .filter(
                             (k) =>
-                              k.IdrefHubungan == 4 ||
-                              k.IdrefHubungan == 7 ||
-                              k.IdrefHubungan == 1 ||
-                              k.IdrefHubungan == 2 ||
-                              k.IdrefHubungan == 3 ||
-                              k.IdrefHubungan == 12
+                              k.idRefHubungan == 4 ||
+                              k.idRefHubungan == 7 ||
+                              k.idRefHubungan == 1 ||
+                              k.idRefHubungan == 2 ||
+                              k.idRefHubungan == 3 ||
+                              k.idRefHubungan == 12
                           )
-                          .map((item: any, index: number) => [
+                          .map((item: keluarga2, index: number) => [
                             {
                               text: `${index + 1}.`,
                               alignment: "center",
                             },
                             {
-                              text: item.Nama?.toUpperCase(),
+                              text: item.nama?.toUpperCase(),
                               alignment: "left",
                             },
                             {
-                              text: new Date(item.TanggalLahir)
+                              text: new Date(item.tanggalLahir)
                                 .toLocaleDateString("id-ID", {
                                   year: "numeric",
                                   month: "short",
@@ -2346,15 +2346,15 @@ export class PdfService {
                               alignment: "center",
                             },
                             {
-                              text: item.Hubungan?.toUpperCase(),
+                              text: item.refHubungan?.toUpperCase(),
                               alignment: "center",
                             },
                             {
-                              text: item.Pekerjaan?.toUpperCase(),
+                              text: item.refPekerjaan?.toUpperCase(),
                               alignment: "center",
                             },
                             {
-                              text: item.StatusTanggungan?.toUpperCase(),
+                              text: item.refStatusTanggungan?.toUpperCase(),
                               alignment: "center",
                             },
                           ]),
